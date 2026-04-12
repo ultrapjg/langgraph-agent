@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>08_skills.ipynb — Skill 패턴 전체 흐름</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', 'Noto Sans KR', sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1a1f2e 0%, #252d40 100%);
+      border-bottom: 1px solid #2d3748;
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    header .badge {
+      background: #7c3aed;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 12px;
+      letter-spacing: 0.5px;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+
+    header p {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 16px 32px 0;
+      background: #0f1117;
+      border-bottom: 1px solid #1e2535;
+    }
+
+    .tab-btn {
+      padding: 8px 20px;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border-radius: 6px 6px 0 0;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      color: #a78bfa;
+      border-bottom-color: #7c3aed;
+      background: #1a1f2e;
+    }
+
+    .tab-btn:hover:not(.active) { color: #cbd5e1; }
+
+    .tab-content { display: none; padding: 24px 32px; }
+    .tab-content.active { display: block; }
+
+    /* ── 다이어그램 탭 ── */
+    .diagram-wrap {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      min-height: 200px;
+      position: relative;
+    }
+
+    #diagram-img {
+      max-width: 100%;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .loading {
+      color: #64748b;
+      font-size: 14px;
+      padding: 60px 0;
+    }
+
+    .loading span {
+      display: inline-block;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse { 0%,100%{opacity:0.4} 50%{opacity:1} }
+
+    /* ── 레전드 카드 ── */
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .legend-card {
+      background: #1a1f2e;
+      border: 1px solid #2d3748;
+      border-left: 3px solid;
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .legend-card h3 { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .legend-card p  { font-size: 11px; color: #94a3b8; line-height: 1.5; }
+
+    /* ── 소스 탭 ── */
+    .source-wrap {
+      position: relative;
+    }
+
+    pre {
+      background: #1a1f2e;
+      border: 1px solid #2d3748;
+      border-radius: 10px;
+      padding: 24px;
+      font-family: 'Consolas', 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      line-height: 1.7;
+      color: #e2e8f0;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 12px; right: 12px;
+      background: #2d3748;
+      border: 1px solid #4a5568;
+      color: #94a3b8;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .copy-btn:hover { background: #3d4a5e; color: #e2e8f0; }
+
+    /* ── 토큰 흐름 탭 ── */
+    .flow-row {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+      margin-bottom: 8px;
+    }
+
+    .flow-step {
+      flex: 1;
+      background: #1a1f2e;
+      border: 1px solid #2d3748;
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 12px;
+      position: relative;
+    }
+
+    .flow-step .step-num {
+      font-size: 10px;
+      font-weight: 700;
+      color: #7c3aed;
+      margin-bottom: 4px;
+      letter-spacing: 0.5px;
+    }
+
+    .flow-step .step-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f1f5f9;
+      margin-bottom: 4px;
+    }
+
+    .flow-step .step-desc { color: #94a3b8; font-size: 11px; line-height: 1.5; }
+
+    .flow-arrow {
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+      color: #4a5568;
+      font-size: 18px;
+    }
+
+    .token-badge {
+      display: inline-block;
+      background: #7c3aed22;
+      color: #a78bfa;
+      border: 1px solid #7c3aed44;
+      border-radius: 10px;
+      font-size: 10px;
+      padding: 1px 7px;
+      margin-top: 4px;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+
+    .mt20 { margin-top: 20px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span class="badge">08_skills.ipynb</span>
+      <h1>Skill 패턴 전체 흐름 다이어그램</h1>
+    </div>
+    <p>SkillMiddleware → load_skill → run_command 파이프라인 · Progressive Disclosure</p>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('diagram')">📊 다이어그램</button>
+  <button class="tab-btn" onclick="switchTab('flow')">🔄 토큰 흐름</button>
+  <button class="tab-btn" onclick="switchTab('source')">📝 PlantUML 소스</button>
+</div>
+
+<!-- ══ 다이어그램 탭 ══ -->
+<div id="tab-diagram" class="tab-content active">
+  <div class="legend-grid" style="margin-bottom:16px">
+    <div class="legend-card" style="border-left-color:#7c3aed">
+      <h3 style="color:#a78bfa">👤 USER</h3>
+      <p>에이전트에 자연어 질문을 전달하고 최종 답변을 수신합니다.</p>
+    </div>
+    <div class="legend-card" style="border-left-color:#0ea5e9">
+      <h3 style="color:#38bdf8">⚙️ SKILL MIDDLEWARE</h3>
+      <p>매 LLM 호출 전 스킬 목록을 시스템 프롬프트에 자동 주입합니다.</p>
+    </div>
+    <div class="legend-card" style="border-left-color:#10b981">
+      <h3 style="color:#34d399">🧠 GPT-5.1 (LLM)</h3>
+      <p>스킬 목록을 보고 필요한 스킬을 on-demand로 로드·실행합니다.</p>
+    </div>
+    <div class="legend-card" style="border-left-color:#f59e0b">
+      <h3 style="color:#fbbf24">🔧 TOOLS</h3>
+      <p><code>load_skill</code>: SKILL.md body 반환<br><code>run_command</code>: Python 스크립트 실행</p>
+    </div>
+    <div class="legend-card" style="border-left-color:#ef4444">
+      <h3 style="color:#f87171">📂 SKILL FILES</h3>
+      <p>각 스킬 폴더의 SKILL.md + .py 스크립트 (sales, inventory, web-search…)</p>
+    </div>
+    <div class="legend-card" style="border-left-color:#ec4899">
+      <h3 style="color:#f472b6">🌐 EXTERNAL API</h3>
+      <p>Tavily 웹 검색 API, Python <code>datetime</code> (현재 시각)</p>
+    </div>
+  </div>
+
+  <div class="diagram-wrap">
+    <div class="loading" id="loading-msg"><span>🔄 PlantUML 서버에서 렌더링 중...</span></div>
+    <img id="diagram-img" alt="Skill 패턴 시퀀스 다이어그램" />
+  </div>
+</div>
+
+<!-- ══ 토큰 흐름 탭 ══ -->
+<div id="tab-flow" class="tab-content">
+  <p class="section-title">Progressive Disclosure — 토큰 절약 파이프라인</p>
+
+  <div class="flow-row">
+    <div class="flow-step">
+      <div class="step-num">STEP 1</div>
+      <div class="step-title">사용자 질문 입력</div>
+      <div class="step-desc">User → Agent<br>"오늘 날짜 알려줘" / "지역별 매출 분석해줘"</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="step-num">STEP 2</div>
+      <div class="step-title">SkillMiddleware 주입</div>
+      <div class="step-desc"><code>wrap_model_call</code>이 시스템 프롬프트 끝에 스킬 한 줄 목록 추가</div>
+      <span class="token-badge">~100 tokens</span>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="step-num">STEP 3</div>
+      <div class="step-title">LLM 판단: load_skill 호출</div>
+      <div class="step-desc">스킬 설명을 보고 필요한 스킬 선택 → <code>load_skill("web-search")</code></div>
+    </div>
+  </div>
+
+  <div class="flow-row mt20">
+    <div class="flow-step">
+      <div class="step-num">STEP 4</div>
+      <div class="step-title">SKILL.md body 로드</div>
+      <div class="step-desc">스킬 상세 정보(DB 스키마, 스크립트 사용법 등) 컨텍스트에 추가</div>
+      <span class="token-badge">~500 tokens</span>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="step-num">STEP 5</div>
+      <div class="step-title">LLM 판단: run_command 호출</div>
+      <div class="step-desc">스킬 body를 기반으로 적절한 스크립트 명령 생성<br><code>python skills/web_search/search.py --now</code></div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="step-num">STEP 6</div>
+      <div class="step-title">스크립트 실행</div>
+      <div class="step-desc"><code>subprocess</code>로 .venv Python 실행<br>Tavily API 또는 <code>datetime</code> 호출</div>
+    </div>
+  </div>
+
+  <div class="flow-row mt20">
+    <div class="flow-step" style="max-width:400px">
+      <div class="step-num">STEP 7</div>
+      <div class="step-title">결과 반환 → 최종 답변</div>
+      <div class="step-desc">stdout → LLM → 자연어 답변 생성 → User</div>
+    </div>
+  </div>
+
+  <div style="margin-top:28px;background:#1a1f2e;border:1px solid #2d3748;border-radius:10px;padding:16px 20px">
+    <p class="section-title" style="margin-bottom:8px">📊 토큰 절약 효과</p>
+    <div style="display:flex;gap:24px;flex-wrap:wrap">
+      <div>
+        <div style="font-size:11px;color:#64748b;margin-bottom:4px">기존 방식 (모든 도메인 지식을 시스템 프롬프트에)</div>
+        <div style="font-size:20px;font-weight:700;color:#ef4444">~4,000 tokens / 요청</div>
+      </div>
+      <div style="display:flex;align-items:center;font-size:24px;color:#4a5568">→</div>
+      <div>
+        <div style="font-size:11px;color:#64748b;margin-bottom:4px">Skill 패턴 (Progressive Disclosure)</div>
+        <div style="font-size:20px;font-weight:700;color:#10b981">~600 tokens / 요청</div>
+        <div style="font-size:11px;color:#34d399;margin-top:2px">목록 100 + 필요 스킬 500</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 소스 탭 ══ -->
+<div id="tab-source" class="tab-content">
+  <div class="source-wrap">
+    <button class="copy-btn" onclick="copySource()">📋 복사</button>
+    <pre id="puml-source"></pre>
+  </div>
+</div>
+
+<script>
+// ── PlantUML 소스 ──────────────────────────────────────────
+const PUML = `@startuml
+!theme plain
+skinparam backgroundColor #FAFAFA
+skinparam sequenceArrowThickness 2
+skinparam roundcorner 8
+skinparam sequenceParticipantBorderColor #999
+skinparam noteBorderColor #CCCCCC
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequence {
+  LifeLineBorderColor #AAAAAA
+  LifeLineBackgroundColor #F5F5F5
+}
+
+title <size:16><b>08_skills.ipynb — Skill 패턴 전체 흐름</b></size>\\n<size:12>SkillMiddleware → load_skill → run_command 파이프라인</size>
+
+actor "User" as User #LightBlue
+participant "Skill Agent\\n(LangGraph)" as Agent #E8EAF6
+participant "SkillMiddleware\\n(wrap_model_call)" as MW #E3F2FD
+participant "GPT-5.1\\n(LLM)" as LLM #E8F5E9
+participant "load_skill\\n(Tool)" as LS #FFF8E1
+participant "run_command\\n(Tool)" as RC #FFF3E0
+participant "search.py\\n(Script)" as Script #FCE4EC
+database "SKILL.md\\n파일들" as SF #F3E5F5
+database "Tavily API\\n/ datetime" as API #E0F2F1
+
+== 1. 사용자 요청 ==
+
+User -> Agent : 질문: "오늘 날짜가 뭐야?"
+activate Agent
+
+== 2. SkillMiddleware: 스킬 목록 주입 (~100 토큰) ==
+
+Agent -> MW : wrap_model_call(request)
+activate MW
+MW -> SF : scan_skills()
+SF --> MW : {name, description} × N개
+note right of MW
+  시스템 프롬프트에 한 줄 목록 추가:
+  • web-search: 웹 검색 및 날짜/시간 조회
+  • sales-analytics: 매출 데이터 분석
+  • inventory-management: 재고 관리
+  • marketing-analytics: ROAS 계산
+end note
+MW -> LLM : system_prompt + 스킬 목록
+deactivate MW
+activate LLM
+
+== 3. LLM 판단: 필요한 스킬 로드 ==
+
+LLM --> Agent : tool_call: load_skill("web-search")
+deactivate LLM
+Agent -> LS : skill_name="web-search"
+activate LS
+LS -> SF : SKILL.md body 읽기
+SF --> LS : 마크다운 본문\\n(사용법 + 스크립트 목록)
+note right of LS
+  반환 내용 (~500 토큰):
+  ## 기능
+  - --now: 현재 날짜/시간
+  - "검색어": Tavily 웹 검색
+  ## 실행 가능한 스크립트
+  - search.py
+end note
+LS --> Agent : skill body 반환
+deactivate LS
+
+Agent -> LLM : tool_result 전달
+activate LLM
+
+== 4. LLM 판단: 스크립트 실행 ==
+
+LLM --> Agent : tool_call: run_command\\n("python skills/web_search/search.py --now")
+deactivate LLM
+Agent -> RC : command 실행
+activate RC
+
+note right of RC
+  .venv Python 자동 적용\\n(OS별 경로 정규화)
+end note
+
+RC -> Script : subprocess.run()
+activate Script
+Script -> API : datetime.now()\\n(zoneinfo KST)
+API --> Script : 2026-04-10 09:23 KST
+Script --> RC : "현재 날짜/시간: 2026-04-10 (금요일)\\nUTC 시각: 2026-04-10 00:23"
+deactivate Script
+RC --> Agent : stdout 반환
+deactivate RC
+
+Agent -> LLM : tool_result 전달
+activate LLM
+
+== 5. 최종 답변 생성 ==
+
+LLM --> Agent : "오늘은 2026년 4월 10일 금요일입니다."
+deactivate LLM
+Agent --> User : 최종 답변 전달
+deactivate Agent
+
+== [웹 검색 케이스] 검색어 입력 시 ==
+
+User -> Agent : 질문: "최신 AI 뉴스 알려줘"
+activate Agent
+Agent -> RC : run_command\\n("python skills/web_search/search.py \\"최신 AI 뉴스\\"")
+activate RC
+RC -> Script : subprocess.run()
+activate Script
+Script -> API : TavilySearch.invoke(query)
+API --> Script : 검색 결과 5건
+Script --> RC : 제목 + URL + 요약
+deactivate Script
+RC --> Agent : stdout 반환
+deactivate RC
+Agent -> LLM : tool_result
+activate LLM
+LLM --> Agent : 정리된 뉴스 요약 답변
+deactivate LLM
+Agent --> User : 최종 답변 전달
+deactivate Agent
+
+@enduml`;
+
+// ── 탭 전환 ──────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ── PlantUML 인코딩 (deflate + custom base64) ─────────────
+function encodePlantUML(text) {
+  const utf8 = new TextEncoder().encode(text);
+  const deflated = pako.deflateRaw(utf8, { level: 9 });
+  const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+  let result = '';
+  for (let i = 0; i < deflated.length; i += 3) {
+    const b1 = deflated[i], b2 = deflated[i+1] ?? 0, b3 = deflated[i+2] ?? 0;
+    result += chars[(b1 >> 2) & 0x3F];
+    result += chars[((b1 & 0x3) << 4) | ((b2 >> 4) & 0xF)];
+    result += chars[((b2 & 0xF) << 2) | ((b3 >> 6) & 0x3)];
+    result += chars[b3 & 0x3F];
+  }
+  return result;
+}
+
+// ── 소스 표시 ────────────────────────────────────────────
+document.getElementById('puml-source').textContent = PUML;
+
+// ── 다이어그램 렌더링 ────────────────────────────────────
+window.addEventListener('load', () => {
+  try {
+    const encoded = encodePlantUML(PUML);
+    const url = `https://www.plantuml.com/plantuml/svg/${encoded}`;
+    const img = document.getElementById('diagram-img');
+    img.onload = () => {
+      document.getElementById('loading-msg').style.display = 'none';
+      img.style.display = 'block';
+    };
+    img.onerror = () => {
+      document.getElementById('loading-msg').innerHTML =
+        `<div style="color:#f87171">❌ PlantUML 서버 연결 실패<br>
+         <a href="${url}" target="_blank" style="color:#a78bfa;font-size:12px">직접 열기 →</a></div>`;
+    };
+    img.src = url;
+  } catch(e) {
+    document.getElementById('loading-msg').innerHTML =
+      `<span style="color:#f87171">렌더링 오류: ${e.message}</span>`;
+  }
+});
+
+// ── 소스 복사 ────────────────────────────────────────────
+function copySource() {
+  navigator.clipboard.writeText(PUML).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    btn.textContent = '✅ 복사됨';
+    setTimeout(() => btn.textContent = '📋 복사', 1500);
+  });
+}
+</script>
+</body>
+</html>
