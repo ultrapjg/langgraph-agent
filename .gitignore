@@ -1,0 +1,7 @@
+.env
+*.zip
+*.xlsx
+__pycache__/
+.ipynb_checkpoints/
+fix_notebooks.py
+migrate_notebooks.py
